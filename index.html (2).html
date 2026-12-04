@@ -1,0 +1,1453 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Missão Matemática: Caça ao Tesouro</title>
+    <!-- Tailwind CSS para layout responsivo e moderno -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fonte divertida e legível -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* Estilos personalizados para visual Arcade/Aventura e otimização Mobile */
+        :root {
+            --bg-gradient: linear-gradient(135deg, #1e1b4b 0%, #311042 50%, #1e1b4b 100%);
+        }
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: var(--bg-gradient);
+            color: #ffffff;
+            min-height: 100dvh;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        h1, h2, h3, .font-display {
+            font-family: 'Fredoka', sans-serif;
+        }
+
+        /* Efeito de botão 3D Arcade */
+        .btn-arcade {
+            transition: all 0.1s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35);
+            position: relative;
+            top: 0;
+        }
+
+        .btn-arcade:active:not(:disabled) {
+            top: 4px;
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+        }
+
+        /* Animações */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .animate-pop {
+            animation: popIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+
+        .animate-shake {
+            animation: shake 0.4s ease-in-out;
+        }
+
+        /* Estilização customizada da barra de rolagem do modal */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.25);
+            border-radius: 10px;
+        }
+
+        /* Container do Canvas responsivo */
+        .canvas-box {
+            background: #ffffff;
+            border-radius: 1.25rem;
+            box-shadow: inset 0 2px 10px rgba(0,0,0,0.15), 0 8px 20px rgba(0,0,0,0.3);
+            position: relative;
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-between p-3 sm:p-5">
+
+    <!-- BARRA SUPERIOR (HUD) -->
+    <header id="hud" class="w-full max-w-md flex items-center justify-between bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl px-3 py-2 mb-3 shadow-lg hidden">
+        <button onclick="goHome()" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 transition text-sm font-bold flex items-center gap-1" title="Voltar ao Menu">
+            <span>🏠</span>
+        </button>
+
+        <!-- Vidas -->
+        <div id="lives-display" class="flex items-center gap-1 text-lg sm:text-xl" aria-label="Vidas">
+            ❤️❤️❤️
+        </div>
+
+        <!-- Streak / Sequência -->
+        <div id="streak-display" class="flex items-center gap-1 bg-orange-500/20 border border-orange-400/40 px-2.5 py-1 rounded-xl text-orange-300 font-extrabold text-sm">
+            🔥 <span id="streak-count">0</span>
+        </div>
+
+        <!-- Pontuação -->
+        <div class="flex items-center gap-1 bg-indigo-500/30 border border-indigo-400/40 px-3 py-1 rounded-xl text-yellow-300 font-extrabold text-sm sm:text-base">
+            ⭐ <span id="score-count">0</span>
+        </div>
+
+        <!-- Botão de Resumo / Cola -->
+        <button onclick="toggleModal(true)" class="p-2 rounded-xl bg-amber-400 text-slate-900 font-extrabold text-xs sm:text-sm btn-arcade flex items-center gap-1" title="Ver Resumo Rápido">
+            <span>📖</span> <span class="hidden xs:inline">Dicas</span>
+        </button>
+    </header>
+
+    <!-- TELA INICIAL (MENU PRINCIPAL) -->
+    <main id="screen-home" class="w-full max-w-md flex-1 flex flex-col justify-center items-center text-center my-auto py-4 animate-pop">
+        <div class="mb-2 text-6xl animate-float">🏴‍☠️💎</div>
+        <h1 class="text-3xl sm:text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-200 to-pink-300 drop-shadow-sm mb-2">
+            Missão Matemática
+        </h1>
+        <p class="text-indigo-200 text-sm sm:text-base mb-6 px-2">
+            Domine coordenadas, gráficos e triângulos nesta aventura interativa!
+        </p>
+
+        <!-- Botões de Modos de Jogo -->
+        <div class="w-full space-y-3.5 px-1">
+            <button onclick="startGame('mixed')" class="w-full py-4 px-5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-extrabold text-lg sm:text-xl btn-arcade flex items-center justify-between">
+                <span class="flex items-center gap-3">
+                    <span class="text-2xl">🚀</span>
+                    <span class="text-left leading-tight">
+                        Desafio Misto
+                        <span class="block text-xs font-bold text-slate-800">Os 3 temas juntos!</span>
+                    </span>
+                </span>
+                <span class="text-xl">▶</span>
+            </button>
+
+            <div class="grid grid-cols-1 gap-3 pt-1">
+                <button onclick="startGame('cartesian')" class="w-full py-3.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-base sm:text-lg btn-arcade flex items-center justify-between">
+                    <span class="flex items-center gap-3">
+                        <span class="text-2xl">🗺️</span>
+                        <span class="text-left leading-tight">
+                            Acerte o Tesouro
+                            <span class="block text-xs font-bold text-emerald-950">Plano Cartesiano (X, Y)</span>
+                        </span>
+                    </span>
+                    <span>▶</span>
+                </button>
+
+                <button onclick="startGame('graphs')" class="w-full py-3.5 px-4 rounded-2xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-base sm:text-lg btn-arcade flex items-center justify-between">
+                    <span class="flex items-center gap-3">
+                        <span class="text-2xl">📈</span>
+                        <span class="text-left leading-tight">
+                            Decifre o Gráfico
+                            <span class="block text-xs font-bold text-sky-950">Interpretação Geométrica</span>
+                        </span>
+                    </span>
+                    <span>▶</span>
+                </button>
+
+                <button onclick="startGame('triangles')" class="w-full py-3.5 px-4 rounded-2xl bg-fuchsia-500 hover:bg-fuchsia-400 text-slate-950 font-extrabold text-base sm:text-lg btn-arcade flex items-center justify-between">
+                    <span class="flex items-center gap-3">
+                        <span class="text-2xl">📐</span>
+                        <span class="text-left leading-tight">
+                            Mestre dos Triângulos
+                            <span class="block text-xs font-bold text-fuchsia-950">Lados e Ângulos (180°)</span>
+                        </span>
+                    </span>
+                    <span>▶</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Botão de Resumo na Tela Inicial -->
+        <button onclick="toggleModal(true)" class="mt-6 py-2.5 px-5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-amber-200 font-bold text-sm flex items-center gap-2 transition active:scale-95">
+            <span>📖</span> Ver Resumo Rápido antes de jogar
+        </button>
+    </main>
+
+    <!-- TELA DO JOGO ATIVO -->
+    <section id="screen-game" class="w-full max-w-md flex-1 flex flex-col justify-between hidden">
+        <!-- Cabeçalho da Questão -->
+        <div class="text-center mb-2">
+            <span id="topic-badge" class="inline-block px-3 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-indigo-500/40 text-indigo-200 border border-indigo-400/30 mb-1">
+                Plano Cartesiano
+            </span>
+            <h2 id="question-title" class="text-lg sm:text-xl font-bold text-white leading-snug px-1">
+                Onde está escondido o baú do tesouro?
+            </h2>
+        </div>
+
+        <!-- Área Visual (Canvas Interativo) -->
+        <div class="canvas-box w-full aspect-square max-h-[310px] sm:max-h-[340px] mx-auto my-1 flex items-center justify-center">
+            <canvas id="gameCanvas" class="w-full h-full block"></canvas>
+        </div>
+
+        <!-- CONTROLES DO MODO 1: PLANO CARTESIANO (SELETORES X E Y) -->
+        <div id="controls-cartesian" class="mt-3 space-y-3 hidden">
+            <div class="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-3">
+                <div class="flex items-center justify-around gap-2">
+                    <!-- Seletor X -->
+                    <div class="flex flex-col items-center">
+                        <span class="text-xs font-extrabold uppercase text-rose-300 mb-1">Eixo X (Deitado ↔)</span>
+                        <div class="flex items-center gap-2">
+                            <button onclick="adjustCoord('x', -1)" class="w-11 h-11 rounded-xl bg-rose-500/80 hover:bg-rose-500 text-white font-black text-2xl btn-arcade flex items-center justify-center">-</button>
+                            <div id="val-x" class="w-12 h-11 rounded-xl bg-slate-900/80 border-2 border-rose-400 flex items-center justify-center text-2xl font-extrabold text-white">0</div>
+                            <button onclick="adjustCoord('x', 1)" class="w-11 h-11 rounded-xl bg-rose-500/80 hover:bg-rose-500 text-white font-black text-2xl btn-arcade flex items-center justify-center">+</button>
+                        </div>
+                    </div>
+
+                    <div class="text-2xl font-black text-white/40 pt-5">,</div>
+
+                    <!-- Seletor Y -->
+                    <div class="flex flex-col items-center">
+                        <span class="text-xs font-extrabold uppercase text-sky-300 mb-1">Eixo Y (Em pé ↕)</span>
+                        <div class="flex items-center gap-2">
+                            <button onclick="adjustCoord('y', -1)" class="w-11 h-11 rounded-xl bg-sky-500/80 hover:bg-sky-500 text-white font-black text-2xl btn-arcade flex items-center justify-center">-</button>
+                            <div id="val-y" class="w-12 h-11 rounded-xl bg-slate-900/80 border-2 border-sky-400 flex items-center justify-center text-2xl font-extrabold text-white">0</div>
+                            <button onclick="adjustCoord('y', 1)" class="w-11 h-11 rounded-xl bg-sky-500/80 hover:bg-sky-500 text-white font-black text-2xl btn-arcade flex items-center justify-center">+</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <button id="btn-submit-cartesian" onclick="checkCartesianAnswer()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-extrabold text-lg btn-arcade flex items-center justify-center gap-2">
+                <span>⛏️</span> Coletar Tesouro (<span id="coord-preview">0, 0</span>)
+            </button>
+        </div>
+
+        <!-- CONTROLES DOS MODOS 2 E 3: MÚLTIPLA ESCOLHA -->
+        <div id="controls-choices" class="mt-3 grid grid-cols-1 gap-2.5 hidden">
+            <!-- Botões gerados dinamicamente via JS -->
+        </div>
+
+        <!-- PAINEL DE FEEDBACK IMEDIATO -->
+        <div id="feedback-box" class="mt-3 rounded-2xl p-3.5 border-2 hidden animate-pop">
+            <div class="flex items-start gap-3">
+                <div id="feedback-icon" class="text-3xl">🎉</div>
+                <div class="flex-1">
+                    <h3 id="feedback-title" class="font-extrabold text-base sm:text-lg">Mandou bem!</h3>
+                    <p id="feedback-text" class="text-xs sm:text-sm opacity-95 mt-0.5 leading-relaxed">
+                        Explicação aqui.
+                    </p>
+                </div>
+            </div>
+            <button onclick="nextQuestion()" class="mt-3 w-full py-3 rounded-xl bg-white text-slate-900 font-extrabold text-base btn-arcade">
+                Próximo Desafio ➔
+            </button>
+        </div>
+    </section>
+
+    <!-- TELA DE FIM DE JOGO (GAME OVER) -->
+    <section id="screen-gameover" class="w-full max-w-md flex-1 flex flex-col justify-center items-center text-center my-auto py-6 hidden animate-pop">
+        <div class="text-6xl mb-3">🏆</div>
+        <h2 class="text-3xl font-bold text-amber-300 mb-1">Fim de Missão!</h2>
+        <p id="gameover-msg" class="text-indigo-200 text-sm mb-6">Você mandou super bem na expedição matemática!</p>
+
+        <div class="w-full bg-white/10 backdrop-blur-md border border-white/15 rounded-3xl p-5 mb-6 space-y-3">
+            <div class="flex justify-between items-center border-b border-white/10 pb-2">
+                <span class="text-indigo-200 font-bold">Pontuação Final:</span>
+                <span id="final-score" class="text-2xl font-extrabold text-yellow-300">0 ⭐</span>
+            </div>
+            <div class="flex justify-between items-center border-b border-white/10 pb-2">
+                <span class="text-indigo-200 font-bold">Melhor Sequência:</span>
+                <span id="final-streak" class="text-xl font-extrabold text-orange-400">0 🔥</span>
+            </div>
+            <div class="flex justify-between items-center">
+                <span class="text-indigo-200 font-bold">Acertos Totais:</span>
+                <span id="final-hits" class="text-xl font-extrabold text-emerald-400">0</span>
+            </div>
+        </div>
+
+        <div class="w-full space-y-3">
+            <button onclick="restartCurrentMode()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-extrabold text-lg btn-arcade">
+                🔄 Jogar Novamente
+            </button>
+            <button onclick="goHome()" class="w-full py-3.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white font-bold text-base btn-arcade">
+                🏠 Escolher Outro Modo
+            </button>
+        </div>
+    </section>
+
+    <!-- MODAL DE RESUMO RÁPIDO (COLA INTELIGENTE) -->
+    <div id="summary-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border-2 border-indigo-400/40 rounded-3xl w-full max-w-md max-h-[85dvh] flex flex-col shadow-2xl animate-pop">
+            <div class="flex items-center justify-between p-4 border-b border-white/10">
+                <h3 class="text-xl font-bold text-amber-300 flex items-center gap-2">
+                    <span>📖</span> Resumo Rápido
+                </h3>
+                <button onclick="toggleModal(false)" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center font-bold text-lg">✕</button>
+            </div>
+
+            <div class="p-4 overflow-y-auto space-y-4 text-sm text-slate-200 leading-relaxed">
+                <!-- Tema 1 -->
+                <div class="bg-emerald-950/50 border border-emerald-500/30 rounded-2xl p-3.5">
+                    <h4 class="font-extrabold text-emerald-300 text-base mb-1">1. Coordenadas Cartesianas (X, Y)</h4>
+                    <p>Funciona como um endereço no mapa:</p>
+                    <ul class="list-disc pl-5 mt-1 space-y-1 text-xs sm:text-sm">
+                        <li><strong>Primeiro o X (Deitado ↔):</strong> Positivo vai para a direita, negativo vai para a esquerda.</li>
+                        <li><strong>Depois o Y (Em pé ↕):</strong> Positivo sobe, negativo desce.</li>
+                        <li><strong>Origem (0, 0):</strong> O centro onde as duas linhas se cruzam.</li>
+                    </ul>
+                </div>
+
+                <!-- Tema 2 -->
+                <div class="bg-sky-950/50 border border-sky-500/30 rounded-2xl p-3.5">
+                    <h4 class="font-extrabold text-sky-300 text-base mb-1">2. Gráficos e Interpretação</h4>
+                    <p>O desenho conta uma história da esquerda para a direita:</p>
+                    <ul class="list-disc pl-5 mt-1 space-y-1 text-xs sm:text-sm">
+                        <li><strong>Linha Subindo:</strong> Está aumentando (crescendo).</li>
+                        <li><strong>Linha Descendo:</strong> Está diminuindo (caindo). Quanto mais inclinada, mais rápido cai!</li>
+                        <li><strong>Linha Reta Deitada:</strong> Ficou constante (não mudou).</li>
+                        <li><strong>Curva em "U" (Parábola):</strong> Sobe até o ponto máximo (pico) e depois desce.</li>
+                    </ul>
+                </div>
+
+                <!-- Tema 3 -->
+                <div class="bg-fuchsia-950/50 border border-fuchsia-500/30 rounded-2xl p-3.5">
+                    <h4 class="font-extrabold text-fuchsia-300 text-base mb-1">3. Triângulos (Regra dos 180°)</h4>
+                    <p>A soma dos 3 ângulos internos de qualquer triângulo é sempre <strong>180°</strong>.</p>
+                    <ul class="list-disc pl-5 mt-1 space-y-1 text-xs sm:text-sm">
+                        <li><strong>Equilátero:</strong> 3 lados iguais (e 3 ângulos de 60°).</li>
+                        <li><strong>Isósceles:</strong> 2 lados iguais e 1 diferente.</li>
+                        <li><strong>Escaleno:</strong> Todos os 3 lados diferentes.</li>
+                        <li><strong>Retângulo:</strong> Tem um canto reto de <strong>90°</strong> (quadradinho com ponto).</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="p-3.5 border-t border-white/10">
+                <button onclick="toggleModal(false)" class="w-full py-3 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-base btn-arcade">
+                    Entendi, voltar ao jogo!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ==========================================================================
+           ESTADO GLOBAL DO JOGO E CONFIGURAÇÕES
+           ========================================================================== */
+        const state = {
+            mode: 'mixed',        // 'mixed', 'cartesian', 'graphs', 'triangles'
+            currentTopic: '',     // Tópico da rodada atual
+            score: 0,
+            lives: 3,
+            streak: 0,
+            bestStreak: 0,
+            hits: 0,
+            answered: false,
+            // Estado específico do Plano Cartesiano
+            targetX: 0,
+            targetY: 0,
+            userX: 0,
+            userY: 0,
+            chestOpened: false,
+            // Estado da questão atual (Gráficos / Triângulos)
+            currentQuestion: null,
+            // Controle de não-repetição
+            lastCartesianKey: '',
+            graphDeck: [],
+            triangleDeck: []
+        };
+
+        // Referências de DOM
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        /* ==========================================================================
+           EFEITOS SONOROS SINTETIZADOS (WEB AUDIO API - SEM ARQUIVOS EXTERNOS)
+           ========================================================================== */
+        const AudioEngine = {
+            ctx: null,
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) this.ctx = new AudioContext();
+                }
+            },
+            playTone(freq, type, duration, delay = 0) {
+                try {
+                    this.init();
+                    if (!this.ctx) return;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime + delay);
+                    gain.gain.setValueAtTime(0.12, this.ctx.currentTime + delay);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + delay + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(this.ctx.currentTime + delay);
+                    osc.stop(this.ctx.currentTime + delay + duration);
+                } catch (e) {
+                    // Ignora bloqueios de áudio se houver
+                }
+            },
+            click() { this.playTone(520, 'sine', 0.08); },
+            success() {
+                this.playTone(523.25, 'triangle', 0.12, 0);     // C5
+                this.playTone(659.25, 'triangle', 0.12, 0.09);  // E5
+                this.playTone(783.99, 'triangle', 0.25, 0.18);  // G5
+            },
+            error() {
+                this.playTone(220, 'sawtooth', 0.18, 0);
+                this.playTone(175, 'sawtooth', 0.28, 0.14);
+            }
+        };
+
+        /* ==========================================================================
+           GERENCIAMENTO DE TELAS E HUD
+           ========================================================================== */
+        function showScreen(screenId) {
+            ['screen-home', 'screen-game', 'screen-gameover'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            document.getElementById(screenId).classList.remove('hidden');
+
+            const hud = document.getElementById('hud');
+            if (screenId === 'screen-game') {
+                hud.classList.remove('hidden');
+            } else {
+                hud.classList.add('hidden');
+            }
+        }
+
+        function updateHUD() {
+            const hearts = '❤️'.repeat(Math.max(0, state.lives)) + '🖤'.repeat(Math.max(0, 3 - state.lives));
+            document.getElementById('lives-display').textContent = hearts;
+            document.getElementById('streak-count').textContent = state.streak;
+            document.getElementById('score-count').textContent = state.score;
+        }
+
+        function toggleModal(show) {
+            AudioEngine.click();
+            const modal = document.getElementById('summary-modal');
+            if (show) modal.classList.remove('hidden');
+            else modal.classList.add('hidden');
+        }
+
+        function goHome() {
+            AudioEngine.click();
+            showScreen('screen-home');
+        }
+
+        function startGame(mode) {
+            AudioEngine.click();
+            state.mode = mode;
+            state.currentTopic = '';
+            state.currentQuestion = null;
+            state.score = 0;
+            state.lives = 3;
+            state.streak = 0;
+            state.bestStreak = 0;
+            state.hits = 0;
+            state.lastCartesianKey = '';
+            state.graphDeck = [];
+            state.triangleDeck = [];
+            updateHUD();
+            showScreen('screen-game');
+            resizeCanvas();
+            nextQuestion();
+        }
+
+        function drawFromDeck(deckKey, sourceArray) {
+            if (!state[deckKey] || state[deckKey].length === 0) {
+                // Cria uma cópia embaralhada (Fisher-Yates) de todos os índices
+                const indices = sourceArray.map((_, i) => i);
+                for (let i = indices.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [indices[i], indices[j]] = [indices[j], indices[i]];
+                }
+                // Evita que o primeiro item do novo baralho seja igual ao último jogado
+                if (sourceArray.length > 1 && sourceArray[indices[indices.length - 1]] === state.currentQuestion) {
+                    [indices[0], indices[indices.length - 1]] = [indices[indices.length - 1], indices[0]];
+                }
+                state[deckKey] = indices;
+            }
+            const nextIdx = state[deckKey].pop();
+            return sourceArray[nextIdx];
+        }
+
+        function restartCurrentMode() {
+            startGame(state.mode);
+        }
+
+        /* ==========================================================================
+           REDIMENSIONAMENTO RESPONSIVO DO CANVAS
+           ========================================================================== */
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            if (!container) return;
+            const rect = container.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            redrawCurrentScene();
+        }
+
+        window.addEventListener('resize', () => {
+            if (!document.getElementById('screen-game').classList.contains('hidden')) {
+                resizeCanvas();
+            }
+        });
+
+        function redrawCurrentScene() {
+            if (state.currentTopic === 'cartesian') drawCartesianScene();
+            else if (state.currentTopic === 'graphs' && state.currentQuestion) drawGraphScene(state.currentQuestion);
+            else if (state.currentTopic === 'triangles' && state.currentQuestion) drawTriangleScene(state.currentQuestion);
+        }
+
+        /* ==========================================================================
+           FLUXO DE PERGUNTAS
+           ========================================================================== */
+        function nextQuestion() {
+            if (state.lives <= 0) {
+                endGame();
+                return;
+            }
+
+            state.answered = false;
+            document.getElementById('feedback-box').classList.add('hidden');
+
+            // Escolhe o tópico
+            if (state.mode === 'mixed') {
+                const topics = ['cartesian', 'graphs', 'triangles'];
+                // Evita repetir o mesmo tópico em sequência para variar bem
+                const available = topics.filter(t => t !== state.currentTopic);
+                state.currentTopic = available[Math.floor(Math.random() * available.length)];
+            } else {
+                state.currentTopic = state.mode;
+            }
+
+            // Configura UI de acordo com o tópico
+            document.getElementById('controls-cartesian').classList.add('hidden');
+            document.getElementById('controls-choices').classList.add('hidden');
+
+            resizeCanvas();
+
+            if (state.currentTopic === 'cartesian') {
+                setupCartesianRound();
+            } else if (state.currentTopic === 'graphs') {
+                setupGraphRound();
+            } else if (state.currentTopic === 'triangles') {
+                setupTriangleRound();
+            }
+        }
+
+        function handleResult(isCorrect, explanation) {
+            state.answered = true;
+            const feedbackBox = document.getElementById('feedback-box');
+            const feedbackIcon = document.getElementById('feedback-icon');
+            const feedbackTitle = document.getElementById('feedback-title');
+            const feedbackText = document.getElementById('feedback-text');
+
+            feedbackBox.classList.remove('hidden', 'bg-emerald-950/90', 'border-emerald-400', 'bg-rose-950/90', 'border-rose-400', 'animate-shake');
+
+            if (isCorrect) {
+                AudioEngine.success();
+                state.streak++;
+                state.hits++;
+                if (state.streak > state.bestStreak) state.bestStreak = state.streak;
+                const bonus = Math.min(state.streak * 10, 50);
+                state.score += 100 + bonus;
+
+                feedbackBox.classList.add('bg-emerald-950/90', 'border-emerald-400');
+                feedbackIcon.textContent = '🎉';
+                feedbackTitle.textContent = state.streak >= 3 ? `Incrível! ${state.streak} seguidos! 🔥` : 'Acertou em cheio!';
+                feedbackTitle.className = 'font-extrabold text-base sm:text-lg text-emerald-300';
+            } else {
+                AudioEngine.error();
+                state.streak = 0;
+                state.lives--;
+
+                feedbackBox.classList.add('bg-rose-950/90', 'border-rose-400', 'animate-shake');
+                feedbackIcon.textContent = '💡';
+                feedbackTitle.textContent = 'Quase lá! Se liga na dica:';
+                feedbackTitle.className = 'font-extrabold text-base sm:text-lg text-rose-300';
+            }
+
+            feedbackText.innerHTML = explanation;
+            updateHUD();
+
+            // Ajusta texto do botão se acabaram as vidas
+            const nextBtn = feedbackBox.querySelector('button');
+            nextBtn.textContent = state.lives <= 0 ? 'Ver Resultado Final 🏆' : 'Próximo Desafio ➔';
+        }
+
+        function endGame() {
+            showScreen('screen-gameover');
+            document.getElementById('final-score').textContent = `${state.score} ⭐`;
+            document.getElementById('final-streak').textContent = `${state.bestStreak} 🔥`;
+            document.getElementById('final-hits').textContent = `${state.hits} acertos`;
+
+            const msg = document.getElementById('gameover-msg');
+            if (state.hits >= 8) msg.textContent = 'Nível Lendário! Você dominou o mapa e a geometria!';
+            else if (state.hits >= 4) msg.textContent = 'Mandou muito bem! Continue praticando para bater seu recorde.';
+            else msg.textContent = 'Bom começo! Dê uma olhada no Resumo Rápido e tente de novo!';
+        }
+
+        /* ==========================================================================
+           MODO 1: PLANO CARTESIANO ("ACERTE O TESOURO")
+           ========================================================================== */
+        function setupCartesianRound() {
+            document.getElementById('topic-badge').textContent = '🗺️ Plano Cartesiano';
+            document.getElementById('question-title').textContent = 'Qual é a coordenada (X, Y) do baú?';
+            document.getElementById('controls-cartesian').classList.remove('hidden');
+
+            const submitBtn = document.getElementById('btn-submit-cartesian');
+            submitBtn.disabled = false;
+            submitBtn.classList.remove('opacity-50');
+
+            // Sorteia coordenadas entre -5 e 5 sem repetir a anterior nem cair em (0,0)
+            let key = '';
+            do {
+                state.targetX = Math.floor(Math.random() * 11) - 5;
+                state.targetY = Math.floor(Math.random() * 11) - 5;
+                key = `${state.targetX},${state.targetY}`;
+            } while ((state.targetX === 0 && state.targetY === 0) || key === state.lastCartesianKey);
+            state.lastCartesianKey = key;
+
+            state.userX = 0;
+            state.userY = 0;
+            state.chestOpened = false;
+            updateCoordUI();
+            drawCartesianScene();
+        }
+
+        function adjustCoord(axis, delta) {
+            if (state.answered) return;
+            AudioEngine.click();
+            if (axis === 'x') {
+                state.userX = Math.max(-5, Math.min(5, state.userX + delta));
+            } else {
+                state.userY = Math.max(-5, Math.min(5, state.userY + delta));
+            }
+            updateCoordUI();
+            drawCartesianScene();
+        }
+
+        function updateCoordUI() {
+            document.getElementById('val-x').textContent = state.userX;
+            document.getElementById('val-y').textContent = state.userY;
+            document.getElementById('coord-preview').textContent = `${state.userX}, ${state.userY}`;
+        }
+
+        function checkCartesianAnswer() {
+            if (state.answered) return;
+            const submitBtn = document.getElementById('btn-submit-cartesian');
+            submitBtn.disabled = true;
+            submitBtn.classList.add('opacity-50');
+
+            const isCorrect = (state.userX === state.targetX && state.userY === state.targetY);
+            if (isCorrect) state.chestOpened = true;
+            drawCartesianScene();
+
+            const dirX = state.targetX > 0 ? `${state.targetX} para a direita` : state.targetX < 0 ? `${Math.abs(state.targetX)} para a esquerda` : 'no centro (0)';
+            const dirY = state.targetY > 0 ? `${state.targetY} para cima` : state.targetY < 0 ? `${Math.abs(state.targetY)} para baixo` : 'na linha do meio (0)';
+
+            const explanation = isCorrect
+                ? `Isso aí! O baú estava exatamente em <strong>(${state.targetX}, ${state.targetY})</strong>: ${dirX} no eixo X e ${dirY} no eixo Y.`
+                : `Você marcou <strong>(${state.userX}, ${state.userY})</strong>, mas o baú estava em <strong>(${state.targetX}, ${state.targetY})</strong>. Lembre-se: primeiro andamos no eixo <strong>X</strong> (${dirX}) e depois no eixo <strong>Y</strong> (${dirY}).`;
+
+            handleResult(isCorrect, explanation);
+        }
+
+        function drawCartesianScene() {
+            const w = canvas.width / (window.devicePixelRatio || 1);
+            const h = canvas.height / (window.devicePixelRatio || 1);
+            ctx.clearRect(0, 0, w, h);
+
+            // Fundo estilo mapa náutico suave
+            ctx.fillStyle = '#fefce8';
+            ctx.fillRect(0, 0, w, h);
+
+            const padding = 28;
+            const gridSize = Math.min(w, h) - padding * 2;
+            const startX = (w - gridSize) / 2;
+            const startY = (h - gridSize) / 2;
+            const step = gridSize / 10; // -5 a +5 são 10 intervalos
+            const centerX = startX + gridSize / 2;
+            const centerY = startY + gridSize / 2;
+
+            // Desenha grade
+            ctx.lineWidth = 1;
+            for (let i = -5; i <= 5; i++) {
+                const posX = centerX + i * step;
+                const posY = centerY - i * step;
+
+                ctx.strokeStyle = i === 0 ? '#1e293b' : '#cbd5e1';
+                ctx.lineWidth = i === 0 ? 2.5 : 1;
+
+                // Linha vertical
+                ctx.beginPath();
+                ctx.moveTo(posX, startY);
+                ctx.lineTo(posX, startY + gridSize);
+                ctx.stroke();
+
+                // Linha horizontal
+                ctx.beginPath();
+                ctx.moveTo(startX, posY);
+                ctx.lineTo(startX + gridSize, posY);
+                ctx.stroke();
+
+                // Números nos eixos
+                if (i !== 0) {
+                    ctx.fillStyle = '#475569';
+                    ctx.font = 'bold 11px Nunito, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'top';
+                    ctx.fillText(i, posX, centerY + 4);
+
+                    ctx.textAlign = 'right';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(i, centerX - 5, posY);
+                }
+            }
+
+            // Rótulos dos eixos X e Y
+            ctx.fillStyle = '#e11d48';
+            ctx.font = 'extrabold 13px Fredoka, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText('X', startX + gridSize + 6, centerY - 2);
+
+            ctx.fillStyle = '#0284c7';
+            ctx.textAlign = 'center';
+            ctx.fillText('Y', centerX, startY - 14);
+
+            // Origem (0)
+            ctx.fillStyle = '#334155';
+            ctx.font = 'bold 11px Nunito, sans-serif';
+            ctx.fillText('0', centerX - 8, centerY + 8);
+
+            // Desenha mira / palpite do usuário
+            const guessPxX = centerX + state.userX * step;
+            const guessPxY = centerY - state.userY * step;
+
+            // Linhas pontilhadas guiando o palpite do usuário
+            ctx.save();
+            ctx.setLineDash([4, 4]);
+            ctx.strokeStyle = 'rgba(2, 132, 199, 0.55)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(guessPxX, centerY);
+            ctx.lineTo(guessPxX, guessPxY);
+            ctx.lineTo(centerX, guessPxY);
+            ctx.stroke();
+            ctx.restore();
+
+            // Desenha o Baú do Tesouro no alvo
+            const targetPxX = centerX + state.targetX * step;
+            const targetPxY = centerY - state.targetY * step;
+
+            ctx.font = `${Math.max(24, step * 0.95)}px serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(state.chestOpened ? '💎' : '🧰', targetPxX, targetPxY);
+
+            // Desenha a mira do jogador (X vermelho ou círculo)
+            if (!state.chestOpened) {
+                ctx.beginPath();
+                ctx.arc(guessPxX, guessPxY, step * 0.34, 0, Math.PI * 2);
+                ctx.strokeStyle = state.answered ? '#e11d48' : '#0284c7';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                if (state.answered) {
+                    // Marca um X onde o usuário errou
+                    ctx.fillStyle = '#e11d48';
+                    ctx.font = 'bold 14px sans-serif';
+                    ctx.fillText('❌', guessPxX, guessPxY - step * 0.55);
+                }
+            }
+        }
+
+        /* ==========================================================================
+           MODO 2: GRÁFICOS E INTERPRETAÇÃO GEOMÉTRICA ("DECIFRE O GRÁFICO")
+           ========================================================================== */
+        const graphScenarios = [
+            {
+                title: 'Bateria do Celular ao Longo do Dia',
+                xLabel: 'Horas',
+                yLabel: 'Bateria (%)',
+                points: [{x:0, y:100}, {x:2, y:85}, {x:4, y:70}, {x:5, y:20}, {x:7, y:15}],
+                type: 'line',
+                highlightSegment: [2, 3], // segmento (4,70) até (5,20)
+                question: 'O que a descida bem inclinada entre 4h e 5h significa?',
+                options: [
+                    'A bateria gastou muito rápido',
+                    'O celular ficou carregando na tomada',
+                    'A bateria não gastou nada nessa hora'
+                ],
+                correctIndex: 0,
+                explanation: 'Quanto mais inclinada para baixo a linha estiver, mais rápido o valor está caindo em pouco tempo!'
+            },
+            {
+                title: 'Arremesso de Basquete',
+                xLabel: 'Tempo (s)',
+                yLabel: 'Altura (m)',
+                type: 'parabola',
+                question: 'Geometricamente, o que o ponto mais alto da curva representa?',
+                options: [
+                    'O momento em que a bola caiu no chão',
+                    'A altura máxima que a bola atingiu',
+                    'A velocidade inicial do arremesso'
+                ],
+                correctIndex: 1,
+                explanation: 'Em uma parábola virada para baixo, o topo (vértice) mostra sempre o valor máximo alcançado!'
+            },
+            {
+                title: 'Economizando Mesada',
+                xLabel: 'Semanas',
+                yLabel: 'Dinheiro (R$)',
+                points: [{x:0, y:10}, {x:2, y:30}, {x:4, y:30}, {x:6, y:60}],
+                type: 'line',
+                highlightSegment: [1, 2], // reta horizontal de 2 a 4
+                question: 'Entre a semana 2 e a semana 4, a linha ficou reta e deitada. Por quê?',
+                options: [
+                    'Você gastou todo o dinheiro guardado',
+                    'O dinheiro dobrou de valor sozinho',
+                    'O valor ficou constante sem alterações'
+                ],
+                correctIndex: 2,
+                explanation: 'Uma linha totalmente horizontal significa que o valor do eixo Y não mudou enquanto o tempo passou.'
+            },
+            {
+                title: 'Visualizações de um Vídeo Viral',
+                xLabel: 'Dias',
+                yLabel: 'Views (mil)',
+                points: [{x:0, y:2}, {x:2, y:8}, {x:4, y:35}, {x:6, y:95}],
+                type: 'line',
+                question: 'Olhando para o desenho da linha, o que está acontecendo com o vídeo?',
+                options: [
+                    'Está perdendo visualizações a cada dia',
+                    'Está crescendo cada vez mais rápido!',
+                    'Parou de ter visualizações no dia 4'
+                ],
+                correctIndex: 1,
+                explanation: 'A linha sobe da esquerda para a direita e fica cada vez mais empinada, mostrando crescimento acelerado!'
+            },
+            {
+                title: 'Temperatura Durante a Madrugada',
+                xLabel: 'Hora',
+                yLabel: 'Temp (°C)',
+                points: [{x:0, y:24}, {x:2, y:20}, {x:4, y:16}, {x:6, y:12}],
+                type: 'line',
+                question: 'Como podemos classificar esse gráfico geometricamente?',
+                options: [
+                    'Uma reta decrescente',
+                    'Uma reta crescente',
+                    'Uma curva parabólica'
+                ],
+                correctIndex: 0,
+                explanation: 'Como a linha desce de forma reta e constante, ela é uma função decrescente!'
+            },
+            {
+                title: 'Caminhada até a Escola',
+                xLabel: 'Minutos',
+                yLabel: 'Distância (m)',
+                points: [{x:0, y:0}, {x:5, y:300}, {x:10, y:300}, {x:15, y:800}],
+                type: 'line',
+                highlightSegment: [2, 3],
+                question: 'O que aconteceu nos últimos 5 minutos (linha laranja mais inclinada)?',
+                options: [
+                    'Você andou mais rápido',
+                    'Você voltou para casa',
+                    'Você ficou parado esperando alguém'
+                ],
+                correctIndex: 0,
+                explanation: 'A linha laranja sobe mais rápido em menos tempo, mostrando que a velocidade aumentou!'
+            },
+            {
+                title: 'Altura de um Foguete de Garrafa',
+                xLabel: 'Tempo (s)',
+                yLabel: 'Altura (m)',
+                type: 'parabola',
+                question: 'Por que a curva sobe, faz uma volta e desce até tocar o eixo X?',
+                options: [
+                    'O foguete subiu até parar no ar e depois caiu',
+                    'O foguete voou em linha reta para sempre',
+                    'O foguete andou apenas de lado'
+                ],
+                correctIndex: 0,
+                explanation: 'Quando a linha toca o eixo deitado (Y = 0), a altura é zero — ou seja, o foguete voltou para o chão!'
+            },
+            {
+                title: 'Garrafa de Água na Academia',
+                xLabel: 'Tempo (min)',
+                yLabel: 'Água (mL)',
+                points: [{x:0, y:500}, {x:15, y:350}, {x:30, y:100}, {x:45, y:0}],
+                type: 'line',
+                question: 'O que o ponto final encostando no eixo deitado (45 min) indica?',
+                options: [
+                    'A garrafa ficou completamente vazia',
+                    'A garrafa foi enchida até o topo',
+                    'Sobrou metade da água na garrafa'
+                ],
+                correctIndex: 0,
+                explanation: 'Tocar o eixo horizontal significa que o valor do eixo vertical (Água) chegou a zero!'
+            },
+            {
+                title: 'Pontuação em um Jogo Online',
+                xLabel: 'Partidas',
+                yLabel: 'Pontos',
+                points: [{x:1, y:50}, {x:2, y:100}, {x:3, y:150}, {x:4, y:200}],
+                type: 'line',
+                question: 'A linha forma uma reta perfeita subindo. O que isso mostra?',
+                options: [
+                    'Ganhou a mesma quantidade de pontos por partida',
+                    'Perdeu pontos na terceira partida',
+                    'A pontuação ficou empatada o tempo todo'
+                ],
+                correctIndex: 0,
+                explanation: 'Uma reta perfeitamente alinhada mostra uma variação constante: +50 pontos a cada nova partida!'
+            },
+            {
+                title: 'Carregando o Celular (Modo Turbo)',
+                xLabel: 'Minutos',
+                yLabel: 'Carga (%)',
+                points: [{x:0, y:10}, {x:10, y:55}, {x:20, y:85}, {x:30, y:100}],
+                type: 'line',
+                highlightSegment: [0, 1],
+                question: 'Nos primeiros 10 minutos (trecho laranja), o carregamento foi:',
+                options: [
+                    'Bem rápido',
+                    'Muito lento',
+                    'Negativo'
+                ],
+                correctIndex: 0,
+                explanation: 'Quanto mais "em pé" (inclinada para cima) estiver a reta, mais rápido o crescimento acontece!'
+            },
+            {
+                title: 'Mergulho no Tobogã Aquático',
+                xLabel: 'Tempo (s)',
+                yLabel: 'Altura (m)',
+                points: [{x:0, y:12}, {x:2, y:6}, {x:4, y:2}, {x:5, y:0}],
+                type: 'line',
+                question: 'De qual altura o tobogã começa no instante 0?',
+                options: [
+                    '12 metros',
+                    '0 metros',
+                    '5 metros'
+                ],
+                correctIndex: 0,
+                explanation: 'O ponto onde o gráfico toca o eixo Y (quando X = 0) mostra sempre o valor inicial da situação!'
+            },
+            {
+                title: 'Seguidores no Perfil',
+                xLabel: 'Meses',
+                yLabel: 'Seguidores',
+                points: [{x:1, y:200}, {x:2, y:220}, {x:3, y:210}, {x:4, y:450}],
+                type: 'line',
+                highlightSegment: [1, 2],
+                question: 'O que aconteceu entre o mês 2 e o mês 3 (pequeno trecho laranja)?',
+                options: [
+                    'Houve uma leve queda de seguidores',
+                    'O perfil dobrou de seguidores',
+                    'O perfil foi excluído'
+                ],
+                correctIndex: 0,
+                explanation: 'Mesmo sendo uma descida curtinha, qualquer inclinação para baixo indica redução de valor.'
+            }
+        ];
+
+        function setupGraphRound() {
+            document.getElementById('topic-badge').textContent = '📈 Interpretação de Gráficos';
+            const scenario = drawFromDeck('graphDeck', graphScenarios);
+            state.currentQuestion = scenario;
+
+            document.getElementById('question-title').textContent = scenario.question;
+            drawGraphScene(scenario);
+            renderChoiceButtons(scenario.options, scenario.correctIndex, scenario.explanation);
+        }
+
+        function drawGraphScene(scenario) {
+            const w = canvas.width / (window.devicePixelRatio || 1);
+            const h = canvas.height / (window.devicePixelRatio || 1);
+            ctx.clearRect(0, 0, w, h);
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(0, 0, w, h);
+
+            // Título interno do gráfico
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 13px Fredoka, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'alphabetic';
+            ctx.fillText(scenario.title, w / 2, 22);
+
+            const padLeft = 44;
+            const padRight = 22;
+            const padTop = 38;
+            const padBottom = 38;
+            const plotW = w - padLeft - padRight;
+            const plotH = h - padTop - padBottom;
+
+            // Grade leve de fundo e valores do eixo Y
+            const maxYVal = scenario.points && Array.isArray(scenario.points)
+                ? Math.max(...scenario.points.map(p => p.y))
+                : 10;
+            const yScaleMax = maxYVal * 1.1;
+
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            ctx.fillStyle = '#64748b';
+            ctx.font = 'bold 10px Nunito, sans-serif';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+
+            for (let i = 0; i <= 4; i++) {
+                const gy = padTop + plotH - (plotH / 4) * i;
+                if (i > 0) {
+                    ctx.beginPath();
+                    ctx.moveTo(padLeft, gy);
+                    ctx.lineTo(padLeft + plotW, gy);
+                    ctx.stroke();
+                }
+                const labelVal = Math.round((yScaleMax / 4) * i);
+                ctx.fillText(labelVal, padLeft - 6, gy);
+            }
+
+            // Eixos X e Y
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(padLeft, padTop);
+            ctx.lineTo(padLeft, padTop + plotH);
+            ctx.lineTo(padLeft + plotW, padTop + plotH);
+            ctx.stroke();
+
+            // Rótulos dos eixos
+            ctx.fillStyle = '#475569';
+            ctx.font = 'bold 11px Nunito, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'alphabetic';
+            ctx.fillText(scenario.xLabel, padLeft + plotW / 2, h - 10);
+
+            ctx.save();
+            ctx.translate(13, padTop + plotH / 2);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillText(scenario.yLabel, 0, 0);
+            ctx.restore();
+
+            if (scenario.type === 'parabola') {
+                // Desenha parábola (bola subindo e descendo)
+                ctx.strokeStyle = '#0284c7';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                for (let t = 0; t <= 100; t++) {
+                    const normX = t / 100; // 0 a 1
+                    const normY = 4 * normX * (1 - normX); // 0 -> 1 -> 0
+                    const px = padLeft + normX * plotW;
+                    const py = padTop + plotH - (normY * plotH * 0.85);
+                    if (t === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.stroke();
+
+                // Destaca o vértice (ponto mais alto)
+                const peakX = padLeft + plotW * 0.5;
+                const peakY = padTop + plotH - (plotH * 0.85);
+                ctx.fillStyle = '#f59e0b';
+                ctx.beginPath();
+                ctx.arc(peakX, peakY, 7, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.fillStyle = '#b45309';
+                ctx.font = 'bold 12px Nunito, sans-serif';
+                ctx.fillText('Ponto Máximo', peakX, peakY - 12);
+            } else if (scenario.points && Array.isArray(scenario.points)) {
+                // Desenha polilinha com pontos
+                const maxX = Math.max(...scenario.points.map(p => p.x));
+                const maxY = Math.max(...scenario.points.map(p => p.y)) * 1.1;
+
+                const mapPt = (p) => ({
+                    x: padLeft + (p.x / maxX) * plotW,
+                    y: padTop + plotH - (p.y / maxY) * plotH
+                });
+
+                const mapped = scenario.points.map(mapPt);
+
+                // Linha principal
+                ctx.strokeStyle = '#0284c7';
+                ctx.lineWidth = 4;
+                ctx.lineJoin = 'round';
+                ctx.beginPath();
+                mapped.forEach((pt, idx) => {
+                    if (idx === 0) ctx.moveTo(pt.x, pt.y);
+                    else ctx.lineTo(pt.x, pt.y);
+                });
+                ctx.stroke();
+
+                // Se houver segmento destacado, pinta em laranja vibrante
+                if (scenario.highlightSegment) {
+                    const [i1, i2] = scenario.highlightSegment;
+                    ctx.strokeStyle = '#f97316';
+                    ctx.lineWidth = 6;
+                    ctx.beginPath();
+                    ctx.moveTo(mapped[i1].x, mapped[i1].y);
+                    ctx.lineTo(mapped[i2].x, mapped[i2].y);
+                    ctx.stroke();
+                }
+
+                // Bolinhas nos pontos
+                mapped.forEach((pt, idx) => {
+                    ctx.fillStyle = '#0369a1';
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, 5, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Rótulo do eixo X abaixo
+                    ctx.fillStyle = '#64748b';
+                    ctx.font = 'bold 10px Nunito, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(scenario.points[idx].x, pt.x, padTop + plotH + 14);
+
+                    // Destaca o valor exato de Y ao lado do primeiro ponto se a pergunta pedir o valor inicial
+                    if (idx === 0 && scenario.points[0].x === 0 && scenario.points[0].y > 0) {
+                        ctx.fillStyle = '#0369a1';
+                        ctx.textAlign = 'left';
+                        ctx.fillText(scenario.points[0].y, pt.x + 8, pt.y + 4);
+                    }
+                });
+            }
+        }
+
+        /* ==========================================================================
+           MODO 3: TRIÂNGULOS ("MESTRE DOS TRIÂNGULOS")
+           ========================================================================== */
+        const triangleChallenges = [
+            {
+                mode: 'sides',
+                sides: ['6 cm', '6 cm', '6 cm'],
+                shape: 'equilateral',
+                question: 'Este triângulo tem os 3 lados iguais. Como ele se chama?',
+                options: ['Equilátero', 'Isósceles', 'Escaleno'],
+                correctIndex: 0,
+                explanation: '<strong>Equilátero</strong> vem de "lados iguais"! Todos os 3 lados têm 6 cm e seus 3 ângulos medem 60°.'
+            },
+            {
+                mode: 'sides',
+                sides: ['8 cm', '8 cm', '5 cm'],
+                shape: 'isosceles',
+                question: 'Dois lados medem 8 cm e um mede 5 cm. Qual é o tipo dele?',
+                options: ['Escaleno', 'Isósceles', 'Equilátero'],
+                correctIndex: 1,
+                explanation: 'Quando um triângulo tem <strong>2 lados iguais</strong> e 1 diferente, ele é chamado de <strong>Isósceles</strong> (tipo um telhado!).'
+            },
+            {
+                mode: 'sides',
+                sides: ['4 cm', '7 cm', '9 cm'],
+                shape: 'scalene',
+                question: 'Todos os 3 lados têm medidas diferentes! Qual é o nome dele?',
+                options: ['Equilátero', 'Isósceles', 'Escaleno'],
+                correctIndex: 2,
+                explanation: 'O triângulo <strong>Escaleno</strong> tem os 3 lados com tamanhos totalmente diferentes entre si.'
+            },
+            {
+                mode: 'right',
+                angles: ['90°', '50°', '40°'],
+                shape: 'right',
+                question: 'Repare no "cantinho reto" de 90°. Como chamamos esse triângulo?',
+                options: ['Triângulo Retângulo', 'Triângulo Equilátero', 'Triângulo Obtusângulo'],
+                correctIndex: 0,
+                explanation: 'Todo triângulo que possui um ângulo reto de <strong>90°</strong> é um <strong>Triângulo Retângulo</strong> (o famoso do Teorema de Pitágoras!).'
+            },
+            {
+                mode: 'missingAngle',
+                a1: 70,
+                a2: 60,
+                shape: 'isosceles',
+                question: 'A soma dos ângulos é 180°. Se dois medem 70° e 60°, quanto vale o X?',
+                options: ['50°', '60°', '40°'],
+                correctIndex: 0,
+                explanation: 'Como a soma total é sempre <strong>180°</strong>: 70° + 60° = 130°. Para chegar em 180°, faltam exatamente <strong>50°</strong>!'
+            },
+            {
+                mode: 'missingAngle',
+                a1: 90,
+                a2: 35,
+                shape: 'right',
+                question: 'Um ângulo é reto (90°) e outro mede 35°. Quanto mede o ângulo X?',
+                options: ['65°', '55°', '45°'],
+                correctIndex: 1,
+                explanation: 'Somando 90° + 35° temos 125°. Como 180° - 125° = <strong>55°</strong>, esse é o valor do ângulo que faltava!'
+            },
+            {
+                mode: 'sides',
+                sides: ['10 cm', '10 cm', '10 cm'],
+                shape: 'equilateral',
+                question: 'Se um triângulo é Equilátero (3 lados iguais), quanto mede CADA ângulo dele?',
+                options: ['60° cada ângulo', '90° cada ângulo', '45° cada ângulo'],
+                correctIndex: 0,
+                explanation: 'Como os 3 lados são iguais, os 3 ângulos também são iguais: dividindo 180° por 3, cada um mede <strong>60°</strong>!'
+            },
+            {
+                mode: 'sides',
+                sides: ['7 cm', '7 cm', '4 cm'],
+                shape: 'isosceles',
+                question: 'Este telhado triangular tem dois lados de 7 cm e base de 4 cm. Ele é:',
+                options: ['Isósceles', 'Equilátero', 'Escaleno'],
+                correctIndex: 0,
+                explanation: 'Dois lados iguais e uma base diferente formam o clássico triângulo <strong>Isósceles</strong>!'
+            },
+            {
+                mode: 'sides',
+                sides: ['3 cm', '4 cm', '5 cm'],
+                shape: 'right',
+                question: 'O triângulo de lados 3, 4 e 5 tem todos os lados diferentes. Quanto aos lados, ele é:',
+                options: ['Escaleno', 'Equilátero', 'Isósceles'],
+                correctIndex: 0,
+                explanation: 'Mesmo sendo um triângulo retângulo nos ângulos, como seus 3 lados têm medidas diferentes (3, 4 e 5), ele é <strong>Escaleno</strong>!'
+            },
+            {
+                mode: 'missingAngle',
+                a1: 80,
+                a2: 50,
+                shape: 'isosceles',
+                question: 'Descubra o ângulo X sabendo que os outros dois medem 80° e 50°:',
+                options: ['50°', '60°', '40°'],
+                correctIndex: 0,
+                explanation: '80° + 50° = 130°. Como 180° - 130° = <strong>50°</strong>, ele ainda tem dois ângulos iguais!'
+            },
+            {
+                mode: 'missingAngle',
+                a1: 100,
+                a2: 45,
+                shape: 'scalene',
+                question: 'Um ângulo aberto mede 100° e o outro 45°. Quanto vale o ângulo X?',
+                options: ['35°', '45°', '25°'],
+                correctIndex: 0,
+                explanation: '100° + 45° = 145°. Para completar os 180° internos do triângulo, faltam <strong>35°</strong>!'
+            },
+            {
+                mode: 'missingAngle',
+                a1: 90,
+                a2: 45,
+                shape: 'right',
+                question: 'Em um esquadro (triângulo retângulo) com um ângulo de 45°, quanto mede X?',
+                options: ['45°', '90°', '30°'],
+                correctIndex: 0,
+                explanation: '90° + 45° = 135°. Faltam <strong>45°</strong> para 180° — esse é o esquadro isósceles!'
+            },
+            {
+                mode: 'missingAngle',
+                a1: 65,
+                a2: 65,
+                shape: 'isosceles',
+                question: 'Os dois ângulos da base medem 65° cada. Quanto vale o ângulo do topo (X)?',
+                options: ['50°', '65°', '70°'],
+                correctIndex: 0,
+                explanation: '65° + 65° = 130°. Subtraindo de 180°, o ângulo do topo vale <strong>50°</strong>!'
+            },
+            {
+                mode: 'missingAngle',
+                a1: 90,
+                a2: 60,
+                shape: 'right',
+                question: 'Se um triângulo retângulo tem ângulos de 90° e 60°, qual é o terceiro ângulo?',
+                options: ['30°', '40°', '60°'],
+                correctIndex: 0,
+                explanation: '90° + 60° = 150°. Como 180° - 150° = <strong>30°</strong>, esse é o clássico triângulo 30°-60°-90°!'
+            }
+        ];
+
+        function setupTriangleRound() {
+            document.getElementById('topic-badge').textContent = '📐 Mestre dos Triângulos';
+            const challenge = drawFromDeck('triangleDeck', triangleChallenges);
+            state.currentQuestion = challenge;
+
+            document.getElementById('question-title').textContent = challenge.question;
+            drawTriangleScene(challenge);
+            renderChoiceButtons(challenge.options, challenge.correctIndex, challenge.explanation);
+        }
+
+        function drawTriangleScene(challenge) {
+            const w = canvas.width / (window.devicePixelRatio || 1);
+            const h = canvas.height / (window.devicePixelRatio || 1);
+            ctx.clearRect(0, 0, w, h);
+
+            ctx.fillStyle = '#fdf4ff';
+            ctx.fillRect(0, 0, w, h);
+
+            // Define os 3 vértices de acordo com o formato
+            let p1, p2, p3;
+            const cx = w / 2;
+            const cy = h / 2 + 10;
+            const size = Math.min(w, h) * 0.34;
+
+            if (challenge.shape === 'equilateral') {
+                p1 = { x: cx, y: cy - size * 0.95 };
+                p2 = { x: cx - size * 0.9, y: cy + size * 0.75 };
+                p3 = { x: cx + size * 0.9, y: cy + size * 0.75 };
+            } else if (challenge.shape === 'isosceles') {
+                p1 = { x: cx, y: cy - size * 1.05 };
+                p2 = { x: cx - size * 0.65, y: cy + size * 0.85 };
+                p3 = { x: cx + size * 0.65, y: cy + size * 0.85 };
+            } else if (challenge.shape === 'right') {
+                p1 = { x: cx - size * 0.75, y: cy - size * 0.85 };
+                p2 = { x: cx - size * 0.75, y: cy + size * 0.85 }; // canto de 90°
+                p3 = { x: cx + size * 0.85, y: cy + size * 0.85 };
+            } else {
+                // Escaleno assimétrico
+                p1 = { x: cx - size * 0.35, y: cy - size * 0.9 };
+                p2 = { x: cx - size * 0.95, y: cy + size * 0.8 };
+                p3 = { x: cx + size * 0.95, y: cy + size * 0.65 };
+            }
+
+            // Desenha o triângulo preenchido
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.lineTo(p3.x, p3.y);
+            ctx.closePath();
+
+            ctx.fillStyle = 'rgba(217, 70, 239, 0.16)';
+            ctx.fill();
+            ctx.strokeStyle = '#a21caf';
+            ctx.lineWidth = 4;
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+
+            // Se for retângulo, desenha o quadradinho de 90° no vértice p2
+            if (challenge.shape === 'right') {
+                const sq = 20;
+                ctx.strokeStyle = '#e11d48';
+                ctx.lineWidth = 2.5;
+                ctx.strokeRect(p2.x, p2.y - sq, sq, sq);
+                ctx.fillStyle = '#e11d48';
+                ctx.beginPath();
+                ctx.arc(p2.x + sq / 2, p2.y - sq / 2, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Desenha medidas nos lados ou ângulos
+            ctx.font = 'bold 14px Fredoka, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            if (challenge.mode === 'sides') {
+                // Lado esquerdo (p1-p2)
+                drawTag((p1.x + p2.x) / 2 - 26, (p1.y + p2.y) / 2, challenge.sides[0], '#86198f');
+                // Lado direito (p1-p3)
+                drawTag((p1.x + p3.x) / 2 + 26, (p1.y + p3.y) / 2, challenge.sides[1], '#86198f');
+                // Base (p2-p3)
+                drawTag((p2.x + p3.x) / 2, (p2.y + p3.y) / 2 + 20, challenge.sides[2], '#86198f');
+            } else if (challenge.mode === 'right') {
+                drawTag(p2.x + 34, p2.y - 24, '90°', '#e11d48');
+                drawTag(p1.x + 22, p1.y + 42, '50°', '#475569');
+                drawTag(p3.x - 42, p3.y - 16, '40°', '#475569');
+            } else if (challenge.mode === 'missingAngle') {
+                if (challenge.shape === 'right') {
+                    drawTag(p2.x + 34, p2.y - 24, '90°', '#e11d48');
+                    drawTag(p1.x + 24, p1.y + 44, `${challenge.a2}°`, '#1e293b');
+                    drawTag(p3.x - 42, p3.y - 16, 'X = ?', '#d97706');
+                } else {
+                    drawTag(p1.x, p1.y + 34, 'X = ?', '#d97706');
+                    drawTag(p2.x + 32, p2.y - 18, `${challenge.a1}°`, '#1e293b');
+                    drawTag(p3.x - 32, p3.y - 18, `${challenge.a2}°`, '#1e293b');
+                }
+            }
+        }
+
+        function drawTag(x, y, text, color) {
+            ctx.save();
+            ctx.font = 'bold 13px Fredoka, sans-serif';
+            const metrics = ctx.measureText(text);
+            const padX = 8;
+            const boxW = metrics.width + padX * 2;
+            const boxH = 24;
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.roundRect(x - boxW / 2, y - boxH / 2, boxW, boxH, 8);
+            ctx.fill();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            ctx.fillStyle = color;
+            ctx.fillText(text, x, y + 1);
+            ctx.restore();
+        }
+
+        /* ==========================================================================
+           BOTÕES DE MÚLTIPLA ESCOLHA (COMUM AOS MODOS 2 E 3)
+           ========================================================================== */
+        function renderChoiceButtons(options, correctIndex, explanation) {
+            const container = document.getElementById('controls-choices');
+            container.innerHTML = '';
+            container.classList.remove('hidden');
+
+            // Embaralha a ordem das alternativas para a resposta certa não ficar sempre na letra A
+            const shuffledOptions = options.map((text, idx) => ({
+                text,
+                isCorrect: idx === correctIndex
+            }));
+            for (let i = shuffledOptions.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffledOptions[i], shuffledOptions[j]] = [shuffledOptions[j], shuffledOptions[i]];
+            }
+
+            const newCorrectIndex = shuffledOptions.findIndex(item => item.isCorrect);
+
+            shuffledOptions.forEach((optObj, index) => {
+                const btn = document.createElement('button');
+                btn.className = 'w-full py-3.5 px-4 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/20 text-white font-bold text-sm sm:text-base text-left btn-arcade flex items-center gap-3';
+                const letters = ['A', 'B', 'C', 'D'];
+                btn.innerHTML = `
+                    <span class="w-8 h-8 rounded-xl bg-indigo-500/50 flex items-center justify-center font-extrabold text-amber-300 shrink-0">${letters[index]}</span>
+                    <span class="leading-snug">${optObj.text}</span>
+                `;
+
+                btn.onclick = () => {
+                    if (state.answered) return;
+                    const isCorrect = index === newCorrectIndex;
+
+                    // Destaca botões certos/errados visualmente
+                    Array.from(container.children).forEach((childBtn, idx) => {
+                        childBtn.disabled = true;
+                        childBtn.classList.remove('bg-white/15', 'hover:bg-white/25');
+                        if (idx === newCorrectIndex) {
+                            childBtn.classList.add('bg-emerald-500', 'text-slate-950', 'border-emerald-300');
+                        } else if (idx === index && !isCorrect) {
+                            childBtn.classList.add('bg-rose-500', 'text-white', 'border-rose-300');
+                        } else {
+                            childBtn.classList.add('opacity-40');
+                        }
+                    });
+
+                    handleResult(isCorrect, explanation);
+                };
+
+                container.appendChild(btn);
+            });
+        }
+    </script>
+</body>
+</html>
